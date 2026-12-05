@@ -17,6 +17,8 @@ MechatronicsVR provides an interactive VR environment for learning mechanical as
 - **Snap-Based Assembly**: Parts automatically connect at predefined attachment points
 - **Guided Lessons**: Step-by-step instruction system with progress tracking
 - **Visual Feedback**: Ghost previews and highlighting for assembly guidance
+- **Electrical and Magnetic Visualization**: Directional electrical-flow arrows and configurable magnetic-field arrows
+- **Motor Feedback**: Configurable spark effects for motorized parts above a speed threshold
 
 
 ## How to Use
