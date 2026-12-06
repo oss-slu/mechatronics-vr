@@ -109,6 +109,13 @@ protected:
 	UFUNCTION()
 	void HandleLessonCompleted(ULessonDataAsset* LessonData);
 
+	/**
+	 * If the level has a lesson selector (an actor with a RequestLesson(E_LessonSelection) event),
+	 * asks it to load and start LessonData via LessonData->SelectorLessonChoice.
+	 * @return true if a selector took the request; false means start the lesson directly.
+	 */
+	bool RequestLessonFromSelector(ULessonDataAsset* LessonData);
+
 
 
 private:

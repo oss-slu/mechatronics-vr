@@ -56,3 +56,16 @@ A T3D `K2Node_CallFunction` whose `MemberName` doesn't exist (I used `SelectDoub
 `BP_Payton` class default `bUseTTS = False` (the "Remove TTS for instructor for now" commit). Demo_LVL contains two Paytons, one in each level instance (`BP_Payton_C_1` in `ElectroMagneticRotationLesson` and in `DCMotorLesson`). Requested setup: Electromagnetic instance `bUseTTS = True`, DC motor instance False. Set it on the real map (`find_object(None, '/Game/ElectromagneticRotationLesson/ElectroMagneticRotationLesson.ElectroMagneticRotationLesson:PersistentLevel.BP_Payton_C_1')`, `modify()`, `set_editor_property('bUseTTS', True)`, `save_loaded_asset(world)`), not the CDO.
 
 **Open risk:** `UMetahumanLessonStep::PlayVoiceLine` triggers `GetAllActorsOfClass(AMetahumanBase)[0]`, i.e. whichever Payton the world lists first, not the one near the lesson. With two Paytons in Demo_LVL the lesson may talk through the other one (a TTS-off Payton shows subtitles but is silent). Subtitles come from the VRPawn, so seeing subtitles doesn't prove which Payton was triggered. Also note an interrupted script can still have run: re-read state (here it had set the CDO to True) before assuming nothing happened.
+
+## A 0-Second Timer Never Fires: DC Lesson Hung With TTS Off (Dec 2026)
+
+`SpeakNextCue` sets `Set Timer by Function Name("CheckSpeechFinished", Time=SelectFloat(0.1, cue.SecondsUntilNext, bUseTTS))`. Every DC row's last cue has `SecondsUntilNext = 0`, and Unreal **clears** a timer whose time is <= 0 instead of firing it, so with `bUseTTS` off `FinishSpeaking` never ran and the MetahumanLessonStep never completed (lesson stuck on step 0). Fix: `Max(SecondsUntilNext, 4.0)` feeds SelectFloat.B, so a final caption stays up 4 s. Diagnose by calling `payton.call_method('CheckSpeechFinished')` in PIE: if the step then advances, the timer was the problem. Any timer length computed from data needs a floor.
+
+## Recorded Voice Lines When bUseTTS Is Off (Dec 2026)
+
+Before the "added tts" commit (6912c06, also on main) BP_Payton played `VoiceLine` with `SpawnSoundAttached`; TTS replaced that, so the DC recordings (`/Game/Audio/DemoLesson_Spring2026/DemoLesson_*`, ~0.2-1.8 MB, with `AS_DL*` face anims) stopped playing everywhere. Now:
+- `AMetahumanBase::PlayRecordedVoiceLine / IsRecordedVoicePlaying / UsesTextToSpeech` (C++). `UsesTextToSpeech` reads the BP variable `bUseTTS` by name via `FindFProperty<FBoolProperty>`.
+- `UMetahumanLessonStep::PlayVoiceLine` plays the recording when the chosen Payton has TTS off, then calls `TriggerVoiceLine` (subtitles unchanged).
+- BP_Payton: `FinishSpeaking -> Branch(IsRecordedVoicePlaying) -> true: Delay 0.2 -> FinishSpeaking (loop) / false: original chain`, so the step ends when the audio ends; `bPlayVoiceLine = IsSpeakingOnChannel OR IsRecordedVoicePlaying` for lip-sync.
+- The EM "sounds" (`EM_Intro/Spinning/Outro`) are byte-size copies of `DemoLesson_Intro`, used only as subtitle keys: keep the EM Payton on TTS or it plays the DC intro.
+- **PIE mutes audio when its window is unfocused.** "I can't hear Payton" in PIE: click the viewport first before suspecting attenuation.

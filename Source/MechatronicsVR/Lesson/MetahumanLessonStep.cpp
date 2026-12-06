@@ -63,6 +63,13 @@ void UMetahumanLessonStep::PlayVoiceLine()
 	{
 		UE_LOG(LogTemp, Log, TEXT("MetahumanLessonStep: voice line goes to %s (level %s)"),
 			*Chosen->GetName(), Chosen->GetLevel() ? *Chosen->GetLevel()->GetOuter()->GetName() : TEXT("?"));
+		// Without TTS the instructor's voice is the recorded line; with TTS it reads the subtitles.
+		// The Blueprint's FinishSpeaking waits for IsRecordedVoicePlaying() before completing the step.
+		if (!Chosen->UsesTextToSpeech())
+		{
+			Chosen->PlayRecordedVoiceLine(VoiceLine);
+		}
+
 		// Call professor's voice line function with attached audio and animation asset
 		Chosen->TriggerVoiceLine(VoiceLine, VoiceAnimation);
 	}

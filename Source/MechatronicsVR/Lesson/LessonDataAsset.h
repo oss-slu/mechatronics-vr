@@ -72,6 +72,15 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sequencing")
 	TSubclassOf<AAssemblyActor> AssemblyActorClassOverride;
+
+	/**
+	 * This lesson's value in the level's lesson selector (E_LessonSelection: 1 = DC motor,
+	 * 2 = Electromagnetic; 0 = not selectable). When a lesson chains into this one and the level
+	 * has a lesson selector, the GameMode asks the selector to RequestLesson(this value), so the
+	 * lesson's own level instance is loaded before it starts.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sequencing", meta = (ClampMin = "0", ClampMax = "255"))
+	int32 SelectorLessonChoice = 0;
 public:
 	// validation functions
 	UFUNCTION(BlueprintCallable, Category = "Lesson Validation" )
