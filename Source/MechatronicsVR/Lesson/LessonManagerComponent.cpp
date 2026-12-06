@@ -817,15 +817,8 @@ void ULessonManagerComponent::ShowStepInstructions()
 	// Handle AssembleStep specifically - show instruction for each target part
 	if (UAssembleStep* AssembleStep = Cast<UAssembleStep>(CurrentStep))
 	{
-		UE_LOG(LogTemp, Log, TEXT("ShowStepInstructions: Handling AssembleStep"));
-		
-		if (!AssemblyActor)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("ShowStepInstructions: No AssemblyActor to find parts in"));
-			// Still show generic instruction
-			UIManager->ShowInstruction(CurrentStep->InstructionText);
-			return;
-		}
+		UE_LOG(LogTemp, Warning, TEXT("LessonCueCheck | Map=%s | Step=%s | Instruction=%s"), 
+			   *GetWorld()->GetMapName(), *CurrentStep->GetName(), *CurrentStep->InstructionText);
 
 		// Find all parts in the level that match the target classes
 		TArray<APartActor*> TargetParts;

@@ -19,8 +19,9 @@ flowchart TD
         Manager["Lesson Manager"]
         Step["Active Lesson Step"]
         UI["Lesson UI"]
-        Part["Part Actors and Electrical Flow"]
+        Part["Part Actors and Visual Feedback"]
         Assembly["Assembly Actor"]
+        Field["Magnetic Field Component"]
     end
     subgraph Content["Packaged Project Content"]
         Map["Lesson Map and DC Motor Models"]
@@ -37,7 +38,8 @@ flowchart TD
     Step -->|"instructions and progress"| UI
     UI -->|"visual guidance"| Headset
     Part -->|"snap connection request"| Assembly
-    Part -->|"renders animated current arrows"| Headset
+    Part -->|"renders electrical arrows and motor sparks"| Headset
+    Field -->|"renders dipole style field arrows"| Headset
     Step -->|"checks assembly state"| Assembly
     Assembly -->|"connection and state events"| Step
 ```
@@ -62,7 +64,9 @@ The application has no database, cache, message broker, or required web service.
 - Each level's GameMode owns the lesson and UI manager components and can auto-start its configured lesson Data Asset. The GameInstance persists across level changes but is not the per-level lesson initializer.
 - Lesson Data Assets hold configured step instances and target part classes; the Lesson Manager sequences the steps and updates the UI.
 - Part Actors can render configurable linear or circular electrical-flow arrows on their meshes; this is visual behavior, not a circuit simulation or separate service.
-- Part assembly currently records compatible snap connections and state. Physics-constraint creation in `AAssemblyActor::ConnectParts` is disabled, so logical assembly should not be mistaken for a guaranteed physical joint.
+- Part assembly currently records compatible snap connections and state. Physics-constraint creation in `AAssemblyActor::ConnectParts` is disabled, so logical assembly should not be mistaken for a guaranteed physical joint. The next-tick cleanup removes connection records whose constraint is null.
+- `AAssemblyActor::IsFullyAssembled()` requires the state to already be `FullyAssembled`, while `UpdateAssemblyState()` only assigns that state when `IsFullyAssembled()` succeeds. Full-assembly completion therefore cannot be reached through this update path.
+- Magnetic arrows are a dipole style visual approximation, and electrical arrows do not simulate circuit behavior. Motor sparks are visual effects attached to active motorized parts in an assembly.
 
 ## Component Relationships
 
@@ -81,10 +85,11 @@ flowchart LR
         cData["Lesson Data Asset"]
     end
     subgraph cWorld["Interactive World"]
-        cPart["Part Actor and Electrical Flow"]
+        cPart["Part Actor and Visual Feedback"]
         cGrab["Grab Component"]
         cSnap["Snap Point and Validator"]
         cAssembly["Assembly Actor"]
+        cField["Magnetic Field Component"]
     end
 
     cStudent -->|"uses controllers"| cPawn
@@ -98,7 +103,8 @@ flowchart LR
     cUI -->|"shows guidance"| cStudent
     cPart -->|"checks compatible targets"| cSnap
     cSnap -->|"validates snap request"| cAssembly
-    cPart -->|"updates mesh arrows"| cStudent
+    cPart -->|"renders electrical arrows and motor sparks"| cStudent
+    cField -->|"renders dipole style field arrows"| cStudent
     cAssembly -->|"emits connection and state events"| cStep
     cStep -->|"checks completion conditions"| cAssembly
 ```
@@ -113,7 +119,8 @@ flowchart LR
 | Lesson Manager | Orchestration | Actor Component | Loads configured step instances, activates steps, tracks progression and updates UI |
 | Lesson Data Asset | Content | Unreal Data Asset | Stores lesson metadata, step instances, target parts and level association |
 | Active Lesson Step | Orchestration | C++ UObject subclasses | Defines the active instruction and checks its completion condition |
-| Part Actor | Interactive World | C++ Actor with Blueprint subclasses | Represents a physics-enabled part; handles grab, preview, snap and configurable electrical-flow arrows |
+| Part Actor | Interactive World | C++ Actor with Blueprint subclasses | Represents a physics-enabled part; handles grab, preview, snap, electrical-flow arrows and motor sparks |
 | Grab Component | Interactive World | Scene Component | Attaches a part to a motion controller and handles release |
 | Snap Point and Validator | Interactive World | Scene / Actor Components | Tests snap-point and part compatibility, including active assembly-step targets |
 | Assembly Actor | Interactive World | C++ Actor | Tracks parts, logical connections and assembly state; emits state-change events |
+| Magnetic Field Component | Interactive World | Instanced Mesh Component | Renders a configurable dipole style magnetic field visualization |
