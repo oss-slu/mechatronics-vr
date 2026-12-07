@@ -93,7 +93,10 @@ void AMechatronicsGameMode::InitializeLessonSystem()
 	}
 
 	LessonManager->SetUIManager(UIManager);
-	
+
+	// Chain lessons: when one finishes, HandleLessonCompleted starts its NextLesson
+	LessonManager->OnLessonCompleted.AddDynamic(this, &AMechatronicsGameMode::HandleLessonCompleted);
+
 	bLessonSystemInitialized = true;
 	UE_LOG(LogTemp, Log, TEXT("MechatronicsGameMode: Lesson system initialized successfully"));
 	
@@ -152,7 +155,66 @@ void AMechatronicsGameMode::StopLesson()
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("MechatronicsGameMode::StopLesson - Stopping current lesson"));
+
+	// A manual stop cancels any pending follow-up and must not start one
+	GetWorldTimerManager().ClearTimer(NextLessonTimerHandle);
+	bSuppressLessonChaining = true;
 	LessonManager->EndLesson();
+	bSuppressLessonChaining = false;
+}
+
+void AMechatronicsGameMode::HandleLessonCompleted(ULessonDataAsset* LessonData)
+{
+	if (bSuppressLessonChaining || !LessonData || !LessonData->NextLesson)
+	{
+		return;
+	}
+
+	ULessonDataAsset* Next = LessonData->NextLesson;
+	UE_LOG(LogTemp, Log, TEXT("MechatronicsGameMode: '%s' completed, starting '%s' in %.1fs"),
+		*LessonData->LessonTitle, *Next->LessonTitle, LessonData->NextLessonDelaySeconds);
+
+	// Always defer (even with a 0 delay): this runs inside the finishing step's completion
+	// broadcast, and re-initializing the manager there would rebuild the steps mid-callback.
+	GetWorldTimerManager().SetTimer(NextLessonTimerHandle, [this, Next]()
+	{
+		// With a lesson selector (BP_LessonSelectorManager) only one lesson level is loaded at a
+		// time, so let it swap levels; it calls StartLesson once the new level is shown.
+		if (RequestLessonFromSelector(Next))
+		{
+			return;
+		}
+		StartLesson(Next);
+	}, FMath::Max(LessonData->NextLessonDelaySeconds, 0.01f), false);
+}
+
+bool AMechatronicsGameMode::RequestLessonFromSelector(ULessonDataAsset* LessonData)
+{
+	if (!LessonData || LessonData->SelectorLessonChoice <= 0)
+	{
+		return false;
+	}
+
+	static const FName RequestLessonName(TEXT("RequestLesson"));
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		UFunction* RequestLesson = It->FindFunction(RequestLessonName);
+		if (!RequestLesson || RequestLesson->ParmsSize == 0)
+		{
+			continue;
+		}
+
+		// RequestLesson(E_LessonSelection LessonChoice): a single byte-sized enum parameter.
+		TArray<uint8, TInlineAllocator<16>> Params;
+		Params.SetNumZeroed(RequestLesson->ParmsSize);
+		Params[0] = static_cast<uint8>(LessonData->SelectorLessonChoice);
+
+		UE_LOG(LogTemp, Log, TEXT("MechatronicsGameMode: asking %s to load '%s' (choice %d)"),
+			*It->GetName(), *LessonData->LessonTitle, LessonData->SelectorLessonChoice);
+		It->ProcessEvent(RequestLesson, Params.GetData());
+		return true;
+	}
+	return false;
 }
 
 bool AMechatronicsGameMode::IsLessonActive() const
